@@ -18,14 +18,35 @@ helps()
 	echo ""	
 }
 
+mount_folder()
+{
+	mkdir -p "$HOME/$1" || exit 1
+	if encfs "$HOME/.$1" "$HOME/$1"; then
+		echo "Mounted Directory"
+	else
+		rmdir "$HOME/$1" 2>/dev/null
+		echo "ERROR: Could not mount $HOME/$1" >&2
+		exit 1
+	fi
+}
+
+unmount_folder()
+{
+	# Only remove the mount point once it is unmounted and empty, so a
+	# failed unmount can never delete the decrypted files.
+	if fusermount -u "$HOME/$1" && rmdir "$HOME/$1"; then
+		echo "Unmounted Directory"
+	else
+		echo "ERROR: Could not unmount $HOME/$1, nothing was removed" >&2
+		exit 1
+	fi
+}
+
 if [ $# -eq 2 ]; then
 	case "$1" in
-		"--mount") 		mkdir "$HOME/$2"; encfs "$HOME/.$2" "$HOME/$2"; echo "Mounted Directory";;			
-		"-m") 			mkdir "$HOME/$2"; encfs "$HOME/.$2" "$HOME/$2"; echo "Mounted Directory";;
-		"--unmount") 	fusermount -u "$HOME/$2"; rm -R "$HOME/$2"; echo "Unmounted Directory";;				
-		"-u") 			fusermount -u "$HOME/$2"; rm -R "$HOME/$2"; echo "Unmounted Directory";;
-		"--password") 	encfsctl passwd "$HOME/.$2"; echo "Password Changed";;
-		"-p") 			encfsctl passwd "$HOME/.$2"; echo "Password Changed";;
+		"--mount"|"-m")		mount_folder "$2";;
+		"--unmount"|"-u")	unmount_folder "$2";;
+		"--password"|"-p")	encfsctl passwd "$HOME/.$2" && echo "Password Changed";;
 		*) 				helps; echo "ERROR: Wrong encfolder option!";;
 	esac
 else
